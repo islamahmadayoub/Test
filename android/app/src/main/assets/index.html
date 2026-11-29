@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reading Tracker</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f3ee; --card: #ffffff; --text: #2b2620; --muted: #6f6559;
+    --accent: #8a5a2b; --accent-soft: #f1e6d8; --accent-text: #ffffff;
+    --border: #e4ddd2; --danger: #b3412e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1916; --card: #27231f; --text: #efe8de; --muted: #a99d8e;
+      --accent: #d29a5c; --accent-soft: #3a2e22; --accent-text: #1c1916;
+      --border: #3a342d; --danger: #e07a66;
+    }
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main {
+    max-width: 640px; margin: 0 auto;
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+  }
+  [hidden] { display: none !important; }
+  h1 { font-size: 1.6rem; margin: 0; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  button {
+    font: inherit; border: none; border-radius: 8px; padding: 10px 14px; min-height: 44px;
+    cursor: pointer; background: var(--accent); color: var(--accent-text); font-weight: 600;
+  }
+  button:disabled { opacity: .6; }
+  button.secondary { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  button.link { background: none; color: var(--accent); padding: 6px 8px; min-height: 36px; font-weight: 500; }
+  button.danger { background: transparent; color: var(--danger); padding: 6px 10px; font-weight: 500; min-height: 36px; }
+  button.danger.solid { background: var(--danger); color: var(--card); }
+  input[type="text"], input[type="number"], select {
+    font: inherit; width: 100%; padding: 10px 12px; min-height: 44px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text);
+  }
+  label { display: block; font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; }
+  .msg { font-size: .9rem; color: var(--danger); margin: 0 0 12px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .confirm { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: .9rem; }
+
+  /* ---- User picker ---- */
+  .picker-head { text-align: center; margin: 32px 0 24px; }
+  .picker-head p { color: var(--muted); margin: 6px 0 0; }
+  #userList { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .user {
+    display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+    background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; min-height: 64px; font-weight: 600;
+  }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    background: var(--accent); color: var(--accent-text); font-size: 1.2rem; font-weight: 700;
+  }
+  .user .name { flex: 1; overflow-wrap: anywhere; }
+  .user .count { color: var(--muted); font-weight: 400; font-size: .9rem; white-space: nowrap; }
+  .user-wrap { display: flex; align-items: center; gap: 8px; }
+  .user-wrap .user { flex: 1; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .center { text-align: center; margin-top: 12px; }
+
+  /* ---- Books screen ---- */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 16px; }
+  .who { display: flex; align-items: center; gap: 10px; }
+  .who .avatar { width: 36px; height: 36px; font-size: 1rem; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  #filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; flex: 1; scrollbar-width: none; }
+  .chip {
+    background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+    padding: 6px 14px; min-height: 36px; font-weight: 500; white-space: nowrap; font-size: .9rem; flex-shrink: 0;
+  }
+  .chip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+  #addForm { margin-bottom: 20px; }
+  .field { margin-bottom: 14px; }
+  .photo-pick { display: flex; align-items: center; gap: 12px; }
+  .photo-preview { width: 64px; height: 92px; border-radius: 6px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--border); }
+  .form-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  #newCatInput { margin-top: 8px; }
+
+  #list { display: flex; flex-direction: column; gap: 12px; }
+  .book { display: flex; gap: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .cover {
+    width: 72px; height: 104px; border-radius: 6px; object-fit: cover; flex-shrink: 0; background: var(--bg);
+    display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 1.8rem;
+  }
+  .info { flex: 1; display: flex; flex-direction: column; }
+  .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .title { font-weight: 600; font-size: 1.05rem; overflow-wrap: anywhere; }
+  .tag {
+    align-self: flex-start; background: var(--accent-soft); color: var(--accent); border-radius: 999px;
+    font-size: .78rem; font-weight: 600; padding: 2px 10px; margin-top: 4px;
+  }
+  .page { color: var(--muted); margin: 4px 0 10px; }
+  .page strong { color: var(--accent); font-size: 1.35rem; }
+  .update { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+  .update input { width: 110px; flex: 0 1 110px; }
+  .updated { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+</style>
+</head>
+<body>
+<main>
+  <p class="msg" id="msg" hidden></p>
+
+  <!-- ============ Screen 1: choose a user ============ -->
+  <section id="pickerScreen" hidden>
+    <div class="picker-head">
+      <h1>Who's reading?</h1>
+      <p>Pick your name to see your books.</p>
+    </div>
+    <div id="userList"></div>
+    <form id="newUserForm" class="card" autocomplete="off">
+      <label for="newUserName">New reader</label>
+      <div class="row">
+        <input type="text" id="newUserName" placeholder="Enter a name" required maxlength="40">
+        <button type="submit">Add</button>
+      </div>
+    </form>
+    <div class="center"><button class="link" id="manageUsers" hidden>Manage readers</button></div>
+  </section>
+
+  <!-- ============ Screen 2: a user's books ============ -->
+  <section id="booksScreen" hidden>
+    <header>
+      <div class="who"><div class="avatar" id="whoAvatar"></div><h1 id="whoName"></h1></div>
+      <button class="secondary" id="switchUser">Switch</button>
+    </header>
+
+    <div class="toolbar">
+      <div id="filters"></div>
+      <button id="toggleAdd">+ Add book</button>
+    </div>
+
+    <form id="addForm" class="card" autocomplete="off" hidden>
+      <div class="field">
+        <label for="titleInput">Book name</label>
+        <input type="text" id="titleInput" required placeholder="e.g. The Hobbit">
+      </div>
+      <div class="field">
+        <label for="catSelect">Category</label>
+        <select id="catSelect"></select>
+        <input type="text" id="newCatInput" placeholder="New category name" maxlength="30" hidden>
+      </div>
+      <div class="field">
+        <label for="photoInput">Photo of the book</label>
+        <div class="photo-pick">
+          <img id="photoPreview" class="photo-preview" alt="" hidden>
+          <input type="file" id="photoInput" accept="image/*">
+        </div>
+      </div>
+      <div class="field">
+        <label for="startPage">Current page (optional)</label>
+        <input type="number" id="startPage" min="0" inputmode="numeric" placeholder="0">
+      </div>
+      <div class="form-actions">
+        <button type="button" class="secondary" id="cancelAdd">Cancel</button>
+        <button type="submit" id="saveBtn">Save book</button>
+      </div>
+    </form>
+
+    <div id="list"></div>
+  </section>
+</main>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const NEW_CAT = '__new__';
+  const DEFAULT_CATEGORIES = [
+    'Fiction', 'Entertainment', 'History', 'Religion', 'Biography', 'Science',
+    'Self-help', 'Business', 'Philosophy', 'Psychology', 'Health', 'Poetry',
+    'Children', 'Travel', 'Cooking', 'Other'
+  ];
+
+  // ---------- IndexedDB: everything lives on this device ----------
+  let idb;
+  function openDB() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('reading-tracker', 1);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        db.createObjectStore('users', { keyPath: 'id' });
+        db.createObjectStore('books', { keyPath: 'id' }).createIndex('userId', 'userId');
+        db.createObjectStore('meta', { keyPath: 'key' });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  function run(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const tx = idb.transaction(store, mode);
+      const out = fn(tx.objectStore(store));
+      tx.oncomplete = () => res(out && 'result' in out ? out.result : undefined);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error);
+    });
+  }
+  const getAll = (s) => run(s, 'readonly', st => st.getAll());
+  const put = (s, v) => run(s, 'readwrite', st => st.put(v));
+  const del = (s, id) => run(s, 'readwrite', st => st.delete(id));
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // ---------- State ----------
+  let users = [], books = [], categories = [];
+  let currentUser = null, filter = 'All', pendingBlob = null;
+  let confirmBook = null, confirmUser = null, managing = false;
+  const coverUrls = new Map();
+
+  function showMsg(t) { $('msg').textContent = t || ''; $('msg').hidden = !t; }
+  const initial = (name) => (name.trim()[0] || '?').toUpperCase();
+  const formatDate = (ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+  async function loadAll() {
+    users = (await getAll('users')).sort((a, b) => a.name.localeCompare(b.name));
+    books = await getAll('books');
+    const meta = await getAll('meta');
+    const cats = meta.find(m => m.key === 'categories');
+    categories = cats ? cats.value : DEFAULT_CATEGORIES.slice();
+  }
+
+  // ---------- Screen switching (uses the URL hash so Android's back button works) ----------
+  function route() {
+    const onBooks = location.hash === '#books' && currentUser;
+    $('pickerScreen').hidden = !!onBooks;
+    $('booksScreen').hidden = !onBooks;
+    showMsg('');
+    if (onBooks) renderBooks(); else { managing = false; confirmUser = null; renderPicker(); }
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+
+  // ---------- User picker ----------
+  function renderPicker() {
+    const list = $('userList');
+    list.innerHTML = '';
+    $('manageUsers').hidden = !users.length;
+    $('manageUsers').textContent = managing ? 'Done' : 'Manage readers';
+    if (!users.length) {
+      list.innerHTML = '<div class="empty" style="padding:8px 0">No readers yet. Add the first one below.</div>';
+    }
+    for (const u of users) {
+      const count = books.filter(b => b.userId === u.id).length;
+      const wrap = document.createElement('div');
+      wrap.className = 'user-wrap';
+      const btn = document.createElement('button');
+      btn.className = 'user';
+      btn.innerHTML = '<span class="avatar"></span><span class="name"></span><span class="count"></span>';
+      btn.querySelector('.avatar').textContent = initial(u.name);
+      btn.querySelector('.name').textContent = u.name;
+      btn.querySelector('.count').textContent = count === 1 ? '1 book' : count + ' books';
+      btn.onclick = () => selectUser(u);
+      wrap.append(btn);
+      if (managing) {
+        const side = document.createElement('div');
+        if (confirmUser === u.id) {
+          side.className = 'confirm';
+          side.innerHTML = '<span>Delete with their books?</span><button class="danger solid">Yes</button><button class="danger">No</button>';
+          const [yes, no] = side.querySelectorAll('button');
+          yes.onclick = () => removeUser(u);
+          no.onclick = () => { confirmUser = null; renderPicker(); };
+        } else {
+          side.innerHTML = '<button class="danger" aria-label="Delete reader">✕</button>';
+          side.querySelector('button').onclick = () => { confirmUser = u.id; renderPicker(); };
+        }
+        wrap.append(side);
+      }
+      list.append(wrap);
+    }
+  }
+
+  function selectUser(u) {
+    currentUser = u;
+    filter = 'All';
+    closeForm();
+    location.hash = '#books';
+  }
+
+  async function removeUser(u) {
+    try {
+      for (const b of books.filter(b => b.userId === u.id)) { await del('books', b.id); dropCover(b.id); }
+      await del('users', u.id);
+      confirmUser = null;
+      await loadAll(); renderPicker();
+    } catch { showMsg('Could not delete that reader.'); }
+  }
+
+  $('newUserForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const name = $('newUserName').value.trim();
+    if (!name) return;
+    const existing = users.find(u => u.name.toLowerCase() === name.toLowerCase());
+    if (existing) { $('newUserName').value = ''; selectUser(existing); return; }
+    const u = { id: newId(), name, createdAt: Date.now() };
+    try { await put('users', u); await loadAll(); $('newUserName').value = ''; selectUser(u); }
+    catch { showMsg('Could not add that reader.'); }
+  };
+  $('manageUsers').onclick = () => { managing = !managing; confirmUser = null; renderPicker(); };
+  // The books screen is always reached from the picker, so "Switch" = go back.
+  $('switchUser').onclick = () => history.back();
+
+  // ---------- Books ----------
+  function coverUrl(b) {
+    if (!b.photo) return null;
+    if (!coverUrls.has(b.id)) coverUrls.set(b.id, URL.createObjectURL(b.photo));
+    return coverUrls.get(b.id);
+  }
+  function dropCover(id) {
+    if (coverUrls.has(id)) { URL.revokeObjectURL(coverUrls.get(id)); coverUrls.delete(id); }
+  }
+
+  function renderCategorySelect(selected) {
+    const sel = $('catSelect');
+    sel.innerHTML = '';
+    for (const c of categories) sel.add(new Option(c, c));
+    sel.add(new Option('+ Add new category…', NEW_CAT));
+    sel.value = selected && categories.includes(selected) ? selected : categories[0];
+    $('newCatInput').hidden = true;
+  }
+  $('catSelect').onchange = () => {
+    const isNew = $('catSelect').value === NEW_CAT;
+    $('newCatInput').hidden = !isNew;
+    if (isNew) $('newCatInput').focus();
+  };
+
+  function renderBooks() {
+    $('whoName').textContent = currentUser.name;
+    $('whoAvatar').textContent = initial(currentUser.name);
+    const mine = books.filter(b => b.userId === currentUser.id);
+
+    // Category filter chips: only categories this reader actually uses
+    const used = [...new Set(mine.map(b => b.category || 'Other'))].sort();
+    if (filter !== 'All' && !used.includes(filter)) filter = 'All';
+    const filters = $('filters');
+    filters.innerHTML = '';
+    filters.hidden = used.length < 2;
+    for (const c of ['All', ...used]) {
+      const chip = document.createElement('button');
+      chip.className = 'chip' + (c === filter ? ' on' : '');
+      const n = c === 'All' ? mine.length : mine.filter(b => (b.category || 'Other') === c).length;
+      chip.textContent = `${c} (${n})`;
+      chip.onclick = () => { filter = c; renderBooks(); };
+      filters.append(chip);
+    }
+
+    const list = $('list');
+    list.innerHTML = '';
+    if (!mine.length) {
+      list.innerHTML = '<div class="empty">No books yet. Tap “+ Add book” to start.</div>';
+      return;
+    }
+    const shown = mine
+      .filter(b => filter === 'All' || (b.category || 'Other') === filter)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+
+    for (const book of shown) {
+      const el = document.createElement('div');
+      el.className = 'book';
+      const url = coverUrl(book);
+      let cover;
+      if (url) { cover = document.createElement('img'); cover.src = url; cover.alt = ''; }
+      else { cover = document.createElement('div'); cover.textContent = '📖'; }
+      cover.className = 'cover';
+
+      const info = document.createElement('div');
+      info.className = 'info';
+      info.innerHTML = `
+        <div class="title-row"><div class="title"></div><div class="del"></div></div>
+        <span class="tag"></span>
+        <div class="page">Stopped at page <strong></strong></div>
+        <form class="update">
+          <input type="number" min="0" inputmode="numeric" placeholder="New page" required aria-label="New page">
+          <button type="submit">Update</button>
+        </form>
+        <div class="updated"></div>`;
+      info.querySelector('.title').textContent = book.title;
+      info.querySelector('.tag').textContent = book.category || 'Other';
+      info.querySelector('.page strong').textContent = book.page;
+      info.querySelector('.updated').textContent = 'Updated ' + formatDate(book.updatedAt);
+
+      const delBox = info.querySelector('.del');
+      if (confirmBook === book.id) {
+        delBox.className = 'confirm';
+        delBox.innerHTML = '<span>Remove?</span><button class="danger solid">Yes</button><button class="danger">No</button>';
+        const [yes, no] = delBox.querySelectorAll('button');
+        yes.onclick = async () => {
+          confirmBook = null;
+          try { await del('books', book.id); dropCover(book.id); await loadAll(); }
+          catch { showMsg('Could not remove that book.'); }
+          renderBooks();
+        };
+        no.onclick = () => { confirmBook = null; renderBooks(); };
+      } else {
+        delBox.innerHTML = '<button class="danger" aria-label="Remove book">✕</button>';
+        delBox.querySelector('button').onclick = () => { confirmBook = book.id; renderBooks(); };
+      }
+
+      info.querySelector('.update').onsubmit = async (e) => {
+        e.preventDefault();
+        const val = parseInt(e.target.querySelector('input').value, 10);
+        if (Number.isNaN(val) || val < 0) return;
+        try { await put('books', { ...book, page: val, updatedAt: Date.now() }); await loadAll(); showMsg(''); }
+        catch { showMsg('Could not save the new page. Try again.'); }
+        renderBooks();
+      };
+
+      el.append(cover, info);
+      list.append(el);
+    }
+  }
+
+  // Shrink photos so they stay small on the device.
+  function resizeImage(file, maxSize = 600) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(b => b ? resolve(b) : reject(new Error('encode failed')), 'image/jpeg', 0.82);
+      };
+      img.src = url;
+    });
+  }
+
+  function closeForm() {
+    $('addForm').reset(); $('addForm').hidden = true; pendingBlob = null;
+    $('photoPreview').hidden = true; $('newCatInput').hidden = true;
+  }
+  $('toggleAdd').onclick = () => {
+    const f = $('addForm');
+    if (f.hidden) {
+      renderCategorySelect(filter !== 'All' ? filter : null);
+      f.hidden = false; $('titleInput').focus();
+    } else closeForm();
+  };
+  $('cancelAdd').onclick = closeForm;
+
+  $('photoInput').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      pendingBlob = await resizeImage(file);
+      $('photoPreview').src = URL.createObjectURL(pendingBlob);
+      $('photoPreview').hidden = false; showMsg('');
+    } catch { showMsg('Could not read that image.'); }
+  };
+
+  $('addForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const title = $('titleInput').value.trim();
+    if (!title) return;
+    let category = $('catSelect').value;
+    if (category === NEW_CAT) {
+      category = $('newCatInput').value.trim();
+      if (!category) { showMsg('Type a name for the new category.'); $('newCatInput').focus(); return; }
+      const match = categories.find(c => c.toLowerCase() === category.toLowerCase());
+      if (match) category = match;
+      else {
+        // New categories go just before "Other" so "Other" stays last
+        const otherAt = categories.indexOf('Other');
+        categories = otherAt === -1
+          ? [...categories, category]
+          : [...categories.slice(0, otherAt), category, ...categories.slice(otherAt)];
+        await put('meta', { key: 'categories', value: categories });
+      }
+    }
+    const page = parseInt($('startPage').value, 10);
+    $('saveBtn').disabled = true;
+    try {
+      await put('books', {
+        id: newId(), userId: currentUser.id, title, category, photo: pendingBlob,
+        page: Number.isNaN(page) ? 0 : page, updatedAt: Date.now()
+      });
+      await loadAll(); closeForm(); showMsg(''); renderBooks();
+    } catch {
+      showMsg('Could not save the book. Try again.');
+    } finally { $('saveBtn').disabled = false; }
+  };
+
+  // ---------- Start: always open on the user picker ----------
+  (async () => {
+    try {
+      idb = await openDB();
+      await loadAll();
+    } catch {
+      showMsg('Could not open storage on this device.');
+    }
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    route();
+  })();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.readingtracker.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.readingtracker.app'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // One fixed signing key so new versions install over the old one
+    // without wiping the books saved on the phone.
+    signingConfigs {
+        shared {
+            storeFile file('../keystore/reading-tracker.keystore')
+            storePassword 'readingtracker'
+            keyAlias 'reading-tracker'
+            keyPassword 'readingtracker'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.shared
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}
